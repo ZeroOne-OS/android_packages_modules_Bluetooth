@@ -55,6 +55,7 @@
 #include "stack/include/a2dp_vendor_aptx_adaptive.h"
 #include "stack/include/a2dp_vendor_aptx_hd.h"
 #include "stack/include/a2dp_vendor_ldac.h"
+#include "stack/include/a2dp_vendor_lhdcv3.h"
 #include "stack/include/a2dp_vendor_lhdcv5.h"
 #include "stack/include/a2dp_vendor_opus.h"
 #include "stack/include/btm_vendor_api.h"
@@ -233,6 +234,9 @@ A2dpCodecConfig* A2dpCodecConfig::createCodec(
       break;
     case BTAV_A2DP_CODEC_INDEX_SOURCE_LHDCV5:
       codec_config = new A2dpCodecConfigLhdcV5Source(codec_priority, supported_pcm_sample_rates);
+      break;
+    case BTAV_A2DP_CODEC_INDEX_SOURCE_LHDCV3:
+      codec_config = new A2dpCodecConfigLhdcV3Source(codec_priority);
       break;
 #endif
     case BTAV_A2DP_CODEC_INDEX_MAX:
@@ -1290,6 +1294,8 @@ const char* A2DP_CodecName(const uint8_t* p_codec_info) {
       return "aptX-adaptive";
     case CodecId::LHDCV5:
       return "LHDCv5";
+    case CodecId::LHDCV3:
+      return "LHDC V3";
     default:
       return "(unknown codec)";
   }
@@ -1346,6 +1352,8 @@ bool A2DP_CodecEquals(const uint8_t* p_codec_info_a, const uint8_t* p_codec_info
       return A2DP_VendorCodecEqualsAptxAdaptive(p_codec_info_a, p_codec_info_b);
     case bluetooth::a2dp::CodecId::LHDCV5:
       return A2DP_VendorCodecEqualsLhdcV5(p_codec_info_a, p_codec_info_b);
+    case bluetooth::a2dp::CodecId::LHDCV3:
+      return A2DP_VendorCodecEqualsLhdcV3(p_codec_info_a, p_codec_info_b);
 #endif
     default:
       break;
@@ -1380,6 +1388,8 @@ int A2DP_GetTrackSampleRate(const uint8_t* p_codec_info) {
       return A2DP_VendorGetTrackSampleRateAptxAdaptive(p_codec_info);
     case bluetooth::a2dp::CodecId::LHDCV5:
       return A2DP_VendorGetTrackSampleRateLhdcV5(p_codec_info);
+    case bluetooth::a2dp::CodecId::LHDCV3:
+      return A2DP_VendorGetTrackSampleRateLhdcV3(p_codec_info);
 #endif
     default:
       break;
@@ -1414,6 +1424,8 @@ int A2DP_GetTrackBitsPerSample(const uint8_t* p_codec_info) {
       return A2DP_VendorGetTrackBitsPerSampleAptxAdaptive(p_codec_info);
     case bluetooth::a2dp::CodecId::LHDCV5:
       return A2DP_VendorGetTrackBitsPerSampleLhdcV5(p_codec_info);
+    case bluetooth::a2dp::CodecId::LHDCV3:
+      return A2DP_VendorGetTrackBitsPerSampleLhdcV3(p_codec_info);
 #endif
     default:
       break;
@@ -1448,6 +1460,8 @@ int A2DP_GetTrackChannelCount(const uint8_t* p_codec_info) {
       return A2DP_VendorGetTrackChannelCountAptxAdaptive(p_codec_info);
     case bluetooth::a2dp::CodecId::LHDCV5:
       return A2DP_VendorGetTrackChannelCountLhdcV5(p_codec_info);
+    case bluetooth::a2dp::CodecId::LHDCV3:
+      return A2DP_VendorGetTrackChannelCountLhdcV3(p_codec_info);
 #endif
     default:
       break;
@@ -1503,6 +1517,8 @@ bool A2DP_GetPacketTimestamp(const uint8_t* p_codec_info, const uint8_t* p_data,
       return A2DP_VendorGetPacketTimestampAptxAdaptive(p_codec_info, p_data, p_timestamp);
     case bluetooth::a2dp::CodecId::LHDCV5:
       return A2DP_VendorGetPacketTimestampLhdcV5(p_codec_info, p_data, p_timestamp);
+    case bluetooth::a2dp::CodecId::LHDCV3:
+      return A2DP_VendorGetPacketTimestampLhdcV3(p_codec_info, p_data, p_timestamp);
 #endif
     default:
       break;
@@ -1659,6 +1675,8 @@ std::string A2DP_CodecIndexStr(btav_a2dp_codec_index_t codec_index) {
       return "aptX Adaptive";
     case BTAV_A2DP_CODEC_INDEX_SOURCE_LHDCV5:
       return "LHDCv5";
+    case BTAV_A2DP_CODEC_INDEX_SOURCE_LHDCV3:
+      return "LHDC V3";
     case BTAV_A2DP_CODEC_INDEX_SOURCE_EXT_MIN:
     case BTAV_A2DP_CODEC_INDEX_SINK_EXT_MIN:
     case BTAV_A2DP_CODEC_INDEX_MAX:
