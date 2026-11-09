@@ -60,12 +60,14 @@ static constexpr uint16_t kAptxHdCompanyId = 0x00D7;
 static constexpr uint16_t kLdacCompanyId = 0x012D;
 static constexpr uint16_t kOpusCompanyId = 0x00E0;
 static constexpr uint16_t kLhdcV5CompanyId = 0x053A;
+static constexpr uint16_t kAptxAdCompanyId = 0x00D7;
 
 static constexpr uint16_t kAptxCodecId = 0x0001;
 static constexpr uint16_t kAptxHdCodecId = 0x0024;
 static constexpr uint16_t kLdacCodecId = 0x00AA;
 static constexpr uint16_t kOpusCodecId = 0x0001;
 static constexpr uint16_t kLhdcV5CodecId = 0x4C35;
+static constexpr uint16_t kAptxAdCodecId = 0x00AD;
 
 /// Standardized codec identifiers.
 ///
@@ -92,6 +94,7 @@ enum class CodecId : uint64_t {
   LDAC = VendorCodecId(kLdacCompanyId, kLdacCodecId),
   OPUS = VendorCodecId(kOpusCompanyId, kOpusCodecId),
   LHDCV5 = VendorCodecId(kLhdcV5CompanyId, kLhdcV5CodecId),
+  APTX_AD = VendorCodecId(kAptxAdCompanyId, kAptxAdCodecId),
 };
 
 /// Parse the standardized codec identifier from the Media Codec Capabilities.
