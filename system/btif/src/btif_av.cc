@@ -4221,9 +4221,15 @@ void btif_av_set_low_latency(bool is_low_latency) {
 void btif_av_source_metadata_changed(btav_a2dp_codec_audio_context_t audio_context) {
   log::info("active_peer={} audio_context={}", btif_av_source_active_peer(), int(audio_context));
 
+  // Some offload HALs lose playback when a GAME/MEDIA switch reconfigures the codec while
+  // another stream keeps the A2DP path open (the session ends, the HAL reports -19 and audio
+  // stops). Those devices set this to keep the codec and only change the latency mode.
+  static const bool keep_codec_on_context_switch =
+          osi_property_get_bool("bluetooth.a2dp.source.keep_codec_on_context_switch", false);
+
   btif_av_set_latency_req_t set_latency_req = {
           .is_low_latency = audio_context == BTAV_A2DP_CODEC_AUDIO_CONTEXT_GAME,
-          .reconfigure_codec = true,
+          .reconfigure_codec = !keep_codec_on_context_switch,
   };
 
   BtifAvEvent btif_av_event(BTIF_AV_SET_LATENCY_REQ_EVT, &set_latency_req, sizeof(set_latency_req));
