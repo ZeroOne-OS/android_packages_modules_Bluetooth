@@ -54,6 +54,7 @@ public final class BluetoothCodecConfig implements Parcelable {
                 SOURCE_CODEC_TYPE_LDAC,
                 SOURCE_CODEC_TYPE_LC3,
                 SOURCE_CODEC_TYPE_OPUS,
+                SOURCE_CODEC_TYPE_LHDCV5,
                 SOURCE_CODEC_TYPE_INVALID
             })
     @Retention(RetentionPolicy.SOURCE)
@@ -116,6 +117,14 @@ public final class BluetoothCodecConfig implements Parcelable {
     @Deprecated public static final int SOURCE_CODEC_TYPE_OPUS = 6;
 
     /**
+     * Source codec type LHDC V5.
+     *
+     * @deprecated Use the {@link BluetoothCodecType} values returned by {@link
+     *     BluetoothA2dp#getSupportedCodecTypes} instead.
+     */
+    @Deprecated public static final int SOURCE_CODEC_TYPE_LHDCV5 = 7;
+
+    /**
      * Source codec type invalid. This is the default value used for codec type.
      *
      * @deprecated Use the {@link BluetoothCodecType} values returned by {@link
@@ -124,7 +133,7 @@ public final class BluetoothCodecConfig implements Parcelable {
     @Deprecated public static final int SOURCE_CODEC_TYPE_INVALID = 1000 * 1000;
 
     /** Represents the count of valid source codec types. */
-    static final int SOURCE_CODEC_TYPE_MAX = 7;
+    static final int SOURCE_CODEC_TYPE_MAX = 8;
 
     @Hide
     @IntDef(
@@ -520,6 +529,7 @@ public final class BluetoothCodecConfig implements Parcelable {
             case SOURCE_CODEC_TYPE_APTX_HD -> "aptX HD";
             case SOURCE_CODEC_TYPE_LDAC -> "LDAC";
             case SOURCE_CODEC_TYPE_OPUS -> "Opus";
+            case SOURCE_CODEC_TYPE_LHDCV5 -> "LHDCV5";
             case SOURCE_CODEC_TYPE_INVALID -> "INVALID CODEC";
             default -> "UNKNOWN CODEC(" + codecType + ")";
         };

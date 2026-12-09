@@ -28,6 +28,7 @@ cc_library_static {
     ],
     static_libs: [
         "bluetooth_flags_c_lib",
+        "vendor.qti.hardware.bluetooth.audio-V1-ndk",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_metrics",

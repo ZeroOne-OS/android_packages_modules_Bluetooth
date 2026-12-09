@@ -284,7 +284,32 @@ bool A2dpCodecConfig::getCodecSpecificConfig(tBT_A2DP_OFFLOAD* p_a2dp_offload) {
       p_a2dp_offload->codec_info[3] = (vendor_id & 0xFF000000) >> 24;
       p_a2dp_offload->codec_info[4] = (codec_id & 0x000000FF);
       p_a2dp_offload->codec_info[5] = (codec_id & 0x0000FF00) >> 8;
-      if (vendor_id == A2DP_LDAC_VENDOR_ID && codec_id == A2DP_LDAC_CODEC_ID) {
+      if (vendor_id == A2DP_LHDC_VENDOR_ID && codec_id == A2DP_LHDCV5_CODEC_ID) {
+        // HyperOS on onyx supplies a controller-specific LHDC V5 metadata block
+        // after the standard vendor/codec identifiers. Preserve that layout for
+        // Qualcomm legacy controller offload while A17 handles the codec itself.
+        const uint8_t quality = codec_config_.codec_specific_1 & A2DP_LHDC_QUALITY_MASK;
+        const uint8_t p6 = codec_config[9];
+        const uint8_t p7 = codec_config[10];
+        const uint8_t p9 = codec_config[12];
+
+        p_a2dp_offload->codec_info[6] = (quality <= A2DP_LHDC_QUALITY_LOW3) ? quality + 4 : 8;
+        p_a2dp_offload->codec_info[7] = 3;
+        p_a2dp_offload->codec_info[8] = 5;
+        p_a2dp_offload->codec_info[9] = 0;
+        p_a2dp_offload->codec_info[10] = 0;
+        p_a2dp_offload->codec_info[11] = (p7 >> 6) & 0x03;
+        p_a2dp_offload->codec_info[12] = (p7 >> 4) & 0x03;
+        p_a2dp_offload->codec_info[13] = 0;
+        p_a2dp_offload->codec_info[14] = p6 & A2DP_LHDCV5_SAMPLING_FREQ_MASK;
+        p_a2dp_offload->codec_info[15] = p7 & A2DP_LHDCV5_BIT_FMT_MASK;
+        p_a2dp_offload->codec_info[16] = (p9 >> 0) & 0x01;
+        p_a2dp_offload->codec_info[17] = (p9 >> 1) & 0x01;
+        p_a2dp_offload->codec_info[18] = (p9 >> 2) & 0x01;
+        p_a2dp_offload->codec_info[19] = (p9 >> 6) & 0x01;
+        p_a2dp_offload->codec_info[20] = (p9 >> 7) & 0x01;
+        p_a2dp_offload->codec_info[21] = (p9 >> 3) & 0x01;
+      } else if (vendor_id == A2DP_LDAC_VENDOR_ID && codec_id == A2DP_LDAC_CODEC_ID) {
         if (codec_config_.codec_specific_1 == 0) {                        // default is 0, ABR
           p_a2dp_offload->codec_info[6] = A2DP_LDAC_QUALITY_ABR_OFFLOAD;  // ABR in offload
         } else {

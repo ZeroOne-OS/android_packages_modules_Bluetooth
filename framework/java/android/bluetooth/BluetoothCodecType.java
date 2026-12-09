@@ -235,6 +235,7 @@ public final class BluetoothCodecType implements Parcelable {
                         }
                     }
                     case BluetoothCodecConfig.SOURCE_CODEC_TYPE_OPUS -> CODEC_ID_OPUS;
+                    case BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5 -> CODEC_ID_LHDCV5;
                     case BluetoothCodecConfig.SOURCE_CODEC_TYPE_LC3,
                             BluetoothCodecConfig.SOURCE_CODEC_TYPE_INVALID ->
                             -1;
@@ -288,7 +289,7 @@ public final class BluetoothCodecType implements Parcelable {
         }
         if (codecId == CODEC_ID_LHDCV5) {
             return new BluetoothCodecType(
-                    BluetoothCodecConfig.SOURCE_CODEC_TYPE_INVALID, CODEC_ID_LHDCV5, "LHDCV5");
+                    BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5, CODEC_ID_LHDCV5, "LHDCV5");
         }
         if (codecId == CODEC_ID_APTX_AD) {
             return new BluetoothCodecType(

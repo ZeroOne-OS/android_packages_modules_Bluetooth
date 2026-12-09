@@ -154,7 +154,9 @@ typedef enum {
   BTA_AV_CODEC_TYPE_APTXHD = 0x08,
   BTA_AV_CODEC_TYPE_LDAC = 0x10,
   BTA_AV_CODEC_TYPE_OPUS = 0x20,
-  BTA_AV_CODEC_TYPE_APTX_ADAPTIVE = 0x40
+  BTA_AV_CODEC_TYPE_APTX_ADAPTIVE = 0x40,
+  // Qualcomm's legacy A2DP offload VSC uses this selector for LHDC V5.
+  BTA_AV_CODEC_TYPE_LHDCV5 = 0x63
 } tBTA_AV_CODEC_TYPE;
 
 /* Event associated with BTA_AV_ENABLE_EVT */

@@ -121,6 +121,7 @@ cc_library_shared {
         "libudrv-uipc",
         "libutils",
         "server_configurable_flags",
+        "vendor.qti.hardware.bluetooth.audio-V1-ndk",
     ],
     shared_libs: [
         "libaaudio",

@@ -18,9 +18,12 @@
 
 #include "codec_status_aidl.h"
 
+#include <aidl/vendor/qti/hardware/bluetooth/audio/classicVendorCapabilities.h>
+#include <aidl/vendor/qti/hardware/bluetooth/audio/classicVendorConfiguration.h>
 #include <bluetooth/log.h>
 
 #include <cstring>
+#include <optional>
 #include <unordered_set>
 #include <vector>
 
@@ -34,6 +37,7 @@
 #include "stack/include/a2dp_vendor_aptx_constants.h"
 #include "stack/include/a2dp_vendor_aptx_hd_constants.h"
 #include "stack/include/a2dp_vendor_ldac_constants.h"
+#include "stack/include/a2dp_vendor_lhdcv5_constants.h"
 #include "stack/include/avdt_api.h"
 
 namespace bluetooth::audio::aidl::a2dp::codec {
@@ -63,6 +67,19 @@ using ::aidl::android::hardware::bluetooth::audio::SbcAllocMethod;
 using ::aidl::android::hardware::bluetooth::audio::SbcCapabilities;
 using ::aidl::android::hardware::bluetooth::audio::SbcChannelMode;
 using ::aidl::android::hardware::bluetooth::audio::SbcConfiguration;
+
+using ::aidl::vendor::qti::hardware::bluetooth::audio::classicVendorCapabilities;
+using ::aidl::vendor::qti::hardware::bluetooth::audio::classicVendorConfiguration;
+using ::aidl::vendor::qti::hardware::bluetooth::audio::LhdcChannelMode;
+using ::aidl::vendor::qti::hardware::bluetooth::audio::LhdcChannelSplitMode;
+using ::aidl::vendor::qti::hardware::bluetooth::audio::LhdcMaxTargetBitrate;
+using ::aidl::vendor::qti::hardware::bluetooth::audio::LhdcMinTargetBitrate;
+using ::aidl::vendor::qti::hardware::bluetooth::audio::LhdcMode;
+using ::aidl::vendor::qti::hardware::bluetooth::audio::LhdcQualityIndex;
+using ::aidl::vendor::qti::hardware::bluetooth::audio::LhdcVersion;
+using ::aidl::vendor::qti::hardware::bluetooth::audio::VendorCodecType;
+using LhdcCapabilities = classicVendorCapabilities::LhdcCapabilities;
+using LhdcConfiguration = classicVendorConfiguration::LhdcConfiguration;
 
 using ::bluetooth::audio::a2dp::ahal_codec_configuration;
 
@@ -129,6 +146,143 @@ struct identity {
 template <class T>
 bool ContainedInVector(const std::vector<T>& vector, const typename identity<T>::type& target) {
   return std::find(vector.begin(), vector.end(), target) != vector.end();
+}
+
+// Qualcomm's Bluetooth Audio AIDL extension identifies classic LHDC as
+// vendor ID 1 / codec ID 3. On the onyx provider the capability can arrive
+// with the union left on its default arm, so tolerate that exact shape and
+// validate the locally generated V5 configuration against the known provider
+// capability set.
+constexpr int32_t kQtiBluetoothAudioVendorId = 1;
+constexpr char16_t kQtiLhdcCodecId = 3;
+
+// Full AVDTP vendor information element offsets. H0-H2 occupy bytes 0-2,
+// followed by the four-byte vendor ID and two-byte codec ID.
+constexpr size_t kLhdcP7 = 10;
+constexpr size_t kLhdcV5P9 = 12;
+
+std::optional<LhdcCapabilities> GetLhdcCapabilities(const CodecCapabilities& codec_capability) {
+  if (codec_capability.codecType != CodecType::VENDOR ||
+      codec_capability.capabilities.getTag() !=
+              CodecCapabilities::Capabilities::vendorCapabilities) {
+    return std::nullopt;
+  }
+
+  const auto& extension =
+          codec_capability.capabilities.get<CodecCapabilities::Capabilities::vendorCapabilities>()
+                  .extension;
+  std::optional<classicVendorCapabilities> vendor_capability;
+  const binder_status_t status = extension.getParcelable(&vendor_capability);
+  if (status != STATUS_OK || !vendor_capability.has_value() ||
+      vendor_capability->vendorCodecType != VendorCodecType::LHDC) {
+    return std::nullopt;
+  }
+
+  if (vendor_capability->capabilities.getTag() ==
+      classicVendorCapabilities::CodecSpecific::lhdcCapabilities) {
+    const auto& lhdc_capability =
+            vendor_capability->capabilities
+                    .get<classicVendorCapabilities::CodecSpecific::lhdcCapabilities>();
+    if (lhdc_capability.has_value()) {
+      return *lhdc_capability;
+    }
+  }
+
+  if (vendor_capability->capabilities.getTag() !=
+              classicVendorCapabilities::CodecSpecific::aptxAdaptiveR4Cap &&
+      vendor_capability->capabilities.getTag() !=
+              classicVendorCapabilities::CodecSpecific::lhdcCapabilities) {
+    log::warn("Unexpected QTI LHDC capability tag={}",
+              static_cast<int32_t>(vendor_capability->capabilities.getTag()));
+    return std::nullopt;
+  }
+
+  // The stock provider (without blob patches) offers the quality vector
+  // [HIGH, MID, LOW, QTI4, QTI8]; anything else stays on the software encoder.
+  log::warn("QTI LHDC capability uses default union arm; applying onyx V5 capability set");
+  LhdcCapabilities capability;
+  capability.sampleRateHz = {44100, 48000, 96000, 192000};
+  capability.channelMode = {LhdcChannelMode::STEREO};
+  capability.qualityIndex = {
+          LhdcQualityIndex::QUALITY_HIGH, LhdcQualityIndex::QUALITY_MID,
+          LhdcQualityIndex::QUALITY_LOW,  LhdcQualityIndex::QUALITY_LOW4,
+          LhdcQualityIndex::QUALITY_ABR,
+  };
+  capability.bitsPerSample = {16, 24};
+  capability.version = {LhdcVersion::LHDC_V5};
+  capability.mode = {LhdcMode::HQ, LhdcMode::LL};
+  capability.maxTargetBitrate = {
+          LhdcMaxTargetBitrate::MaxTargetBitrate_900kV4_noLimitV5,
+          LhdcMaxTargetBitrate::MaxTargetBitrate_500kV4_400kV5,
+          LhdcMaxTargetBitrate::MaxTargetBitrate_400kV4_600kV5,
+          LhdcMaxTargetBitrate::MaxTargetBitrate_ReservedV4_900kV5,
+  };
+  capability.minTargetBitrate = {
+          LhdcMinTargetBitrate::MinTargetBitrate_defaultV4_noLimitV5,
+          LhdcMinTargetBitrate::MinTargetBitrate_320kV4_128kV5,
+          LhdcMinTargetBitrate::MinTargetBitrate_256kV5,
+          LhdcMinTargetBitrate::MinTargetBitrate_400kV5,
+  };
+  capability.channelSplitMode = {LhdcChannelSplitMode::UNKNOWN};
+  capability.llacEnable = false;
+  capability.losslessEnable = false;
+  capability.jasEnable = false;
+  capability.xmsaEnable = false;
+  return capability;
+}
+
+std::optional<LhdcConfiguration> GetLhdcConfiguration(
+        const CodecConfiguration& codec_configuration) {
+  if (codec_configuration.codecType != CodecType::VENDOR ||
+      codec_configuration.config.getTag() != CodecConfiguration::CodecSpecific::vendorConfig) {
+    return std::nullopt;
+  }
+
+  const auto& vendor_config =
+          codec_configuration.config.get<CodecConfiguration::CodecSpecific::vendorConfig>();
+  if (vendor_config.vendorId != kQtiBluetoothAudioVendorId ||
+      vendor_config.codecId != kQtiLhdcCodecId) {
+    return std::nullopt;
+  }
+
+  std::optional<classicVendorConfiguration> classic_config;
+  if (vendor_config.codecConfig.getParcelable(&classic_config) != STATUS_OK ||
+      !classic_config.has_value() || classic_config->vendorCodecType != VendorCodecType::LHDC ||
+      classic_config->config.getTag() != classicVendorConfiguration::CodecSpecific::lhdcConfig) {
+    return std::nullopt;
+  }
+  const auto& lhdc_config =
+          classic_config->config.get<classicVendorConfiguration::CodecSpecific::lhdcConfig>();
+  if (!lhdc_config.has_value()) {
+    return std::nullopt;
+  }
+  return *lhdc_config;
+}
+
+bool lhdc_offloading_capability_match(const LhdcCapabilities& capability,
+                                      const LhdcConfiguration& config) {
+  const bool unsupported_feature = (config.llacEnable && !capability.llacEnable) ||
+                                   (config.losslessEnable && !capability.losslessEnable) ||
+                                   (config.jasEnable && !capability.jasEnable) ||
+                                   (config.xmsaEnable && !capability.xmsaEnable);
+  const bool channel_split_supported =
+          config.channelSplitMode == LhdcChannelSplitMode::UNKNOWN ||
+          ContainedInVector(capability.channelSplitMode, config.channelSplitMode);
+
+  if (!ContainedInVector(capability.channelMode, config.channelMode) ||
+      !ContainedInVector(capability.qualityIndex, config.qualityIndex) ||
+      !ContainedInVector(capability.bitsPerSample, static_cast<uint8_t>(config.bitsPerSample)) ||
+      !ContainedInVector(capability.sampleRateHz, config.sampleRateHz) ||
+      !ContainedInVector(capability.version, config.version) ||
+      !ContainedInVector(capability.mode, config.mode) ||
+      !ContainedInVector(capability.maxTargetBitrate, config.maxTargetBitrate) ||
+      !ContainedInVector(capability.minTargetBitrate, config.minTargetBitrate) ||
+      !channel_split_supported || unsupported_feature) {
+    log::warn("software LHDC codec={} capability={}", config.toString(), capability.toString());
+    return false;
+  }
+  log::info("offloading LHDC codec={} capability={}", config.toString(), capability.toString());
+  return true;
 }
 
 bool sbc_offloading_capability_match(const SbcCapabilities& sbc_capability,
@@ -271,6 +425,14 @@ bool IsCodecOffloadingEnabled(const CodecConfiguration& codec_config) {
         std::optional<OpusConfiguration> opus_config =
                 codec_config.config.get<CodecConfiguration::CodecSpecific::opusConfig>();
         return opus_offloading_capability_match(opus_capability, opus_config);
+      }
+      case CodecType::VENDOR: {
+        auto lhdc_capability = GetLhdcCapabilities(codec_capability);
+        auto lhdc_config = GetLhdcConfiguration(codec_config);
+        if (!lhdc_capability.has_value() || !lhdc_config.has_value()) {
+          return false;
+        }
+        return lhdc_offloading_capability_match(*lhdc_capability, *lhdc_config);
       }
       case CodecType::UNKNOWN:
         [[fallthrough]];
@@ -645,6 +807,92 @@ bool A2dpOpusToHalConfig(const ahal_codec_configuration& config, CodecConfigurat
   return true;
 }
 
+// Maps the stack's LHDC quality (A2DP_LHDC_QUALITY_*) to the QTI provider's
+// quality index. 1000 kbps and fixed 320 kbps have no index in the stock
+// provider and stay on the software encoder.
+std::optional<LhdcQualityIndex> A2dpCodecToHalLhdcQualityIndex(
+        const btav_a2dp_codec_config_t& codec_config) {
+  const uint8_t quality = static_cast<uint8_t>(codec_config.codec_specific_1 & 0xff);
+  switch (quality) {
+    case A2DP_LHDC_QUALITY_HIGH:
+      return LhdcQualityIndex::QUALITY_HIGH;  // 900 kbps
+    case A2DP_LHDC_QUALITY_MID:
+      return LhdcQualityIndex::QUALITY_MID;  // 500 kbps
+    case A2DP_LHDC_QUALITY_LOW:
+      return LhdcQualityIndex::QUALITY_LOW;  // 400 kbps
+    case A2DP_LHDC_QUALITY_ABR:
+      return LhdcQualityIndex::QUALITY_LOW4;  // QTI8, the stock V5 ABR path
+    case A2DP_LHDC_QUALITY_LOW3:
+      return LhdcQualityIndex::QUALITY_ABR;  // QTI4, 256 kbps
+    case A2DP_LHDC_QUALITY_LOW0:
+    case A2DP_LHDC_QUALITY_LOW1:
+    case A2DP_LHDC_QUALITY_LOW2:
+      return static_cast<LhdcQualityIndex>(quality + 4);
+    default:
+      return std::nullopt;
+  }
+}
+
+bool A2dpLhdcV5ToHalConfig(const ahal_codec_configuration& config,
+                           CodecConfiguration* codec_config) {
+  if (config.codec_config.codec_type != BTAV_A2DP_CODEC_INDEX_SOURCE_LHDCV5) {
+    return false;
+  }
+
+  LhdcConfiguration lhdc_config = {};
+  lhdc_config.sampleRateHz = A2dpCodecToHalSampleRate(config.codec_config);
+  if (lhdc_config.sampleRateHz <= 0 ||
+      config.codec_config.channel_mode != BTAV_A2DP_CODEC_CHANNEL_MODE_STEREO) {
+    return false;
+  }
+  lhdc_config.channelMode = LhdcChannelMode::STEREO;
+
+  auto quality = A2dpCodecToHalLhdcQualityIndex(config.codec_config);
+  if (!quality.has_value()) {
+    log::info("LHDC V5 quality={} is not supported by QTI offload",
+              config.codec_config.codec_specific_1 & 0xff);
+    return false;
+  }
+  lhdc_config.qualityIndex = *quality;
+  lhdc_config.bitsPerSample = A2dpCodecToHalBitsPerSample(config.codec_config);
+  if (lhdc_config.bitsPerSample <= 0) {
+    return false;
+  }
+
+  const auto& codec_info = config.codec_specific_information_elements;
+  const bool low_latency = (config.codec_config.codec_specific_2 & 0x1) != 0;
+  const bool jas_enabled = (config.codec_config.codec_specific_3 & 0x1) != 0;
+  lhdc_config.version = LhdcVersion::LHDC_V5;
+  lhdc_config.mode = low_latency ? LhdcMode::LL : LhdcMode::HQ;
+  lhdc_config.channelSplitMode = LhdcChannelSplitMode::UNKNOWN;
+  lhdc_config.maxTargetBitrate = static_cast<LhdcMaxTargetBitrate>(codec_info[kLhdcP7] & 0x30);
+  lhdc_config.minTargetBitrate =
+          static_cast<LhdcMinTargetBitrate>((codec_info[kLhdcP7] & 0xc0) >> 6);
+  lhdc_config.llacEnable = false;
+  lhdc_config.jasEnable = jas_enabled || (codec_info[kLhdcV5P9] & 0x02) != 0;
+  lhdc_config.losslessEnable = false;
+  lhdc_config.xmsaEnable = false;
+  if (!low_latency && (codec_info[kLhdcV5P9] & 0x40) != 0) {
+    lhdc_config.mode = LhdcMode::LL;
+  }
+
+  classicVendorConfiguration classic_config = {};
+  classic_config.vendorCodecType = VendorCodecType::LHDC;
+  classic_config.config.set<classicVendorConfiguration::CodecSpecific::lhdcConfig>(lhdc_config);
+
+  CodecConfiguration::VendorConfiguration vendor_config = {};
+  vendor_config.vendorId = kQtiBluetoothAudioVendorId;
+  vendor_config.codecId = kQtiLhdcCodecId;
+  if (vendor_config.codecConfig.setParcelable(classic_config) != STATUS_OK) {
+    log::error("Failed to serialize QTI LHDC V5 configuration");
+    return false;
+  }
+
+  codec_config->codecType = CodecType::VENDOR;
+  codec_config->config.set<CodecConfiguration::CodecSpecific::vendorConfig>(vendor_config);
+  return true;
+}
+
 }  // namespace
 
 bool UpdateOffloadingCapabilities(
@@ -652,6 +900,7 @@ bool UpdateOffloadingCapabilities(
   audio_hal_capabilities = BluetoothAudioClientInterface::GetAudioCapabilities(
           SessionType::A2DP_HARDWARE_OFFLOAD_ENCODING_DATAPATH);
   std::unordered_set<CodecType> codec_type_set;
+  bool lhdcv5_enabled = false;
   for (auto preference : framework_preference) {
     switch (preference.codec_type) {
       case BTAV_A2DP_CODEC_INDEX_SOURCE_SBC:
@@ -674,6 +923,9 @@ bool UpdateOffloadingCapabilities(
         break;
       case BTAV_A2DP_CODEC_INDEX_SOURCE_OPUS:
         codec_type_set.insert(CodecType::OPUS);
+        break;
+      case BTAV_A2DP_CODEC_INDEX_SOURCE_LHDCV5:
+        lhdcv5_enabled = true;
         break;
       case BTAV_A2DP_CODEC_INDEX_SINK_SBC:
       case BTAV_A2DP_CODEC_INDEX_SINK_AAC:
@@ -707,8 +959,11 @@ bool UpdateOffloadingCapabilities(
 
   offloading_preference.clear();
   for (auto capability : audio_hal_capabilities) {
-    auto codec_type = capability.get<AudioCapabilities::a2dpCapabilities>().codecType;
-    if (codec_type_set.find(codec_type) != codec_type_set.end()) {
+    const auto& a2dp_capability = capability.get<AudioCapabilities::a2dpCapabilities>();
+    auto codec_type = a2dp_capability.codecType;
+    const bool enable_lhdcv5 = codec_type == CodecType::VENDOR && lhdcv5_enabled &&
+                               GetLhdcCapabilities(a2dp_capability).has_value();
+    if (enable_lhdcv5 || codec_type_set.find(codec_type) != codec_type_set.end()) {
       log::info("enabled offloading capability={}", capability.toString());
       offloading_preference.push_back(capability);
     } else {
@@ -770,6 +1025,10 @@ bool getHalCodecConfiguration(const ahal_codec_configuration& config,
 
     case BTAV_A2DP_CODEC_INDEX_SOURCE_OPUS:
       return A2dpOpusToHalConfig(config, codec_configuration) &&
+             IsCodecOffloadingEnabled(*codec_configuration);
+
+    case BTAV_A2DP_CODEC_INDEX_SOURCE_LHDCV5:
+      return A2dpLhdcV5ToHalConfig(config, codec_configuration) &&
              IsCodecOffloadingEnabled(*codec_configuration);
 
     case BTAV_A2DP_CODEC_INDEX_MAX:
