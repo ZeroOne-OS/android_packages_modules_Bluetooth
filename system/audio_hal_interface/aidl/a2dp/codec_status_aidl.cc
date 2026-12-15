@@ -223,7 +223,10 @@ std::optional<LhdcCapabilities> GetLhdcCapabilities(const CodecCapabilities& cod
           LhdcMinTargetBitrate::MinTargetBitrate_256kV5,
           LhdcMinTargetBitrate::MinTargetBitrate_400kV5,
   };
-  capability.channelSplitMode = {LhdcChannelSplitMode::UNKNOWN};
+  capability.channelSplitMode = {
+          LhdcChannelSplitMode::LHDC_CH_SPLIT_NONE,
+          LhdcChannelSplitMode::UNKNOWN,
+  };
   capability.llacEnable = false;
   capability.losslessEnable = false;
   capability.jasEnable = false;
@@ -267,6 +270,7 @@ bool lhdc_offloading_capability_match(const LhdcCapabilities& capability,
                                    (config.xmsaEnable && !capability.xmsaEnable);
   const bool channel_split_supported =
           config.channelSplitMode == LhdcChannelSplitMode::UNKNOWN ||
+          config.channelSplitMode == LhdcChannelSplitMode::LHDC_CH_SPLIT_NONE ||
           ContainedInVector(capability.channelSplitMode, config.channelSplitMode);
 
   if (!ContainedInVector(capability.channelMode, config.channelMode) ||
@@ -864,7 +868,7 @@ bool A2dpLhdcV5ToHalConfig(const ahal_codec_configuration& config,
   const bool jas_enabled = (config.codec_config.codec_specific_3 & 0x1) != 0;
   lhdc_config.version = LhdcVersion::LHDC_V5;
   lhdc_config.mode = low_latency ? LhdcMode::LL : LhdcMode::HQ;
-  lhdc_config.channelSplitMode = LhdcChannelSplitMode::UNKNOWN;
+  lhdc_config.channelSplitMode = LhdcChannelSplitMode::LHDC_CH_SPLIT_NONE;
   lhdc_config.maxTargetBitrate = static_cast<LhdcMaxTargetBitrate>(codec_info[kLhdcP7] & 0x30);
   lhdc_config.minTargetBitrate =
           static_cast<LhdcMinTargetBitrate>((codec_info[kLhdcP7] & 0xc0) >> 6);

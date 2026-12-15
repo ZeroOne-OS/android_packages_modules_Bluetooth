@@ -293,7 +293,33 @@ bool A2dpCodecConfig::getCodecSpecificConfig(tBT_A2DP_OFFLOAD* p_a2dp_offload) {
         const uint8_t p7 = codec_config[10];
         const uint8_t p9 = codec_config[12];
 
-        p_a2dp_offload->codec_info[6] = (quality <= A2DP_LHDC_QUALITY_LOW3) ? quality + 4 : 8;
+        // Match QTI's LhdcQualityIndex mapping (4=LOW3/256k, 5=LOW/400k, 6=MID/500k,
+        // 7=HIGH/900k, 8=ABR, and LOW0..LOW2 shifted by +4).
+        uint8_t qti_quality = 8;
+        switch (quality) {
+          case A2DP_LHDC_QUALITY_HIGH:
+            qti_quality = 7;
+            break;
+          case A2DP_LHDC_QUALITY_MID:
+            qti_quality = 6;
+            break;
+          case A2DP_LHDC_QUALITY_LOW:
+            qti_quality = 5;
+            break;
+          case A2DP_LHDC_QUALITY_LOW3:
+            qti_quality = 4;
+            break;
+          case A2DP_LHDC_QUALITY_LOW0:
+          case A2DP_LHDC_QUALITY_LOW1:
+          case A2DP_LHDC_QUALITY_LOW2:
+            qti_quality = quality + 4;
+            break;
+          case A2DP_LHDC_QUALITY_ABR:
+          default:
+            qti_quality = 8;
+            break;
+        }
+        p_a2dp_offload->codec_info[6] = qti_quality;
         p_a2dp_offload->codec_info[7] = 3;
         p_a2dp_offload->codec_info[8] = 5;
         p_a2dp_offload->codec_info[9] = 0;
