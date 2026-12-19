@@ -868,7 +868,11 @@ bool A2dpLhdcV5ToHalConfig(const ahal_codec_configuration& config,
   const bool jas_enabled = (config.codec_config.codec_specific_3 & 0x1) != 0;
   lhdc_config.version = LhdcVersion::LHDC_V5;
   lhdc_config.mode = low_latency ? LhdcMode::LL : LhdcMode::HQ;
-  lhdc_config.channelSplitMode = LhdcChannelSplitMode::LHDC_CH_SPLIT_NONE;
+  // Leave the split mode UNKNOWN, as the working upstream port does. The QTI
+  // provider passes 1, 2 or 4 unchanged into the DSP encoder payload
+  // (lib_bt_lhdc) and turns anything else into 0. With LHDC_CH_SPLIT_NONE (1)
+  // the DSP encoder ran with no error but the sink played nothing.
+  lhdc_config.channelSplitMode = LhdcChannelSplitMode::UNKNOWN;
   lhdc_config.maxTargetBitrate = static_cast<LhdcMaxTargetBitrate>(codec_info[kLhdcP7] & 0x30);
   lhdc_config.minTargetBitrate =
           static_cast<LhdcMinTargetBitrate>((codec_info[kLhdcP7] & 0xc0) >> 6);
