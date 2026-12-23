@@ -909,7 +909,7 @@ bool UpdateOffloadingCapabilities(
           SessionType::A2DP_HARDWARE_OFFLOAD_ENCODING_DATAPATH);
   std::unordered_set<CodecType> codec_type_set;
   bool lhdcv5_enabled = false;
-  for (auto preference : framework_preference) {
+  for (const auto& preference : framework_preference) {
     switch (preference.codec_type) {
       case BTAV_A2DP_CODEC_INDEX_SOURCE_SBC:
         codec_type_set.insert(CodecType::SBC);
@@ -953,8 +953,8 @@ bool UpdateOffloadingCapabilities(
         // instead the codec extensibility APIs were developed for this purpose.
         log::warn(
                 "Unknown codec type {}.\n"
-                "Legacy offloading cannot support unknown codecs,"
-                " please migrate to codec extensibility for full support",
+                "Legacy offloading cannot support unknown codecs, please migrate to codec "
+                "extensibility for full support",
                 preference.codec_type);
     }
   }
