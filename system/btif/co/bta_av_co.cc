@@ -27,6 +27,7 @@
 
 #include "btif/include/bta_av_co.h"
 
+#include <bluetooth/sysprop_utils.h>
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
@@ -51,7 +52,6 @@
 #include "device/include/device_iot_config.h"
 #include "include/hardware/bt_av.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "stack/include/a2dp_codec_api.h"
 #include "stack/include/a2dp_constants.h"
 #include "stack/include/a2dp_ext.h"
@@ -1010,7 +1010,7 @@ bool BtaAvCo::ReportSourceCodecState(BtaAvCoPeer* p_peer) {
   // aptX Adaptive reports whether the link is on the QHS PHY, which aptX Lossless needs. The
   // vendor Bluetooth HAL reports it itself when it owns the vendor commands.
   if (codec_config.codec_type == BTAV_A2DP_CODEC_INDEX_SOURCE_APTX_ADAPTIVE &&
-      !osi_property_get_bool("persist.vendor.qcom.bluetooth.vsc_enabled", false)) {
+      !bluetooth::os::GetSystemPropertyBool("persist.vendor.qcom.bluetooth.vsc_enabled", false)) {
     codec_config.codec_specific_3 &= ~(static_cast<int64_t>(QHS_SUPPORT_MASK));
     codec_config.codec_specific_3 |= BTM_IsQHSPhySupported(p_peer->addr)
                                              ? static_cast<int64_t>(QHS_SUPPORT_AVAILABLE)

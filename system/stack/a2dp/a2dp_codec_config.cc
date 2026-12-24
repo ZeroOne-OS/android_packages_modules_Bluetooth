@@ -20,6 +20,7 @@
 
 #define LOG_TAG "bluetooth-a2dp"
 
+#include <bluetooth/sysprop_utils.h>
 #include <bluetooth/log.h>
 #include <com_android_bluetooth_flags.h>
 #include <stdio.h>
@@ -1732,13 +1733,13 @@ bool A2DP_IsCodecEnabledInOffload(btav_a2dp_codec_index_t codec_index) {
     return false;
   }
   // The audio HAL encodes aptX Adaptive, so it needs offload, and the release the device speaks
-  return osi_property_get_bool("ro.bluetooth.a2dp_offload.supported", false) &&
-         !osi_property_get_bool("persist.bluetooth.a2dp_offload.disabled", false) &&
+  return bluetooth::os::GetSystemPropertyBool("ro.bluetooth.a2dp_offload.supported", false) &&
+         !bluetooth::os::GetSystemPropertyBool("persist.bluetooth.a2dp_offload.disabled", false) &&
          (A2DP_Get_Aptx_AdaptiveR2_1_Supported() || A2DP_Get_Aptx_AdaptiveR2_2_Supported());
 }
 
 bool A2DP_Get_Aptx_AdaptiveR2_1_Supported() {
-  return osi_property_get_bool("persist.vendor.qcom.bluetooth.aptxadaptiver2_1_support", false);
+  return bluetooth::os::GetSystemPropertyBool("persist.vendor.qcom.bluetooth.aptxadaptiver2_1_support", false);
 }
 
 bool A2DP_Get_Source_Aptx_Adaptive_SplitTx_Supported() {
@@ -1749,7 +1750,7 @@ bool A2DP_Get_Source_Aptx_Adaptive_SplitTx_Supported() {
 bool A2DP_Get_Aptx_AdaptiveR2_2_Supported() {
   // Release 2.2 needs the split TX of the controller as well as the vendor property
   return A2DP_Get_Source_Aptx_Adaptive_SplitTx_Supported() &&
-         osi_property_get_bool("persist.vendor.qcom.bluetooth.aptxadaptiver2_2_support", false);
+         bluetooth::os::GetSystemPropertyBool("persist.vendor.qcom.bluetooth.aptxadaptiver2_2_support", false);
 }
 
 uint32_t A2DP_VendorCodecGetVendorId(const uint8_t* p_codec_info) {

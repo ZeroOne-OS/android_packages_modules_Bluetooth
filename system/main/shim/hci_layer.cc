@@ -18,6 +18,7 @@
 
 #include "main/shim/hci_layer.h"
 
+#include <bluetooth/sysprop_utils.h>
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
 #include <com_android_bluetooth_flags.h>
@@ -33,7 +34,6 @@
 #include "main/shim/entry.h"
 #include "main/shim/stack.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "packet/raw_builder.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"
@@ -443,7 +443,7 @@ void bluetooth::shim::hci_on_reset_complete(hci::HciInterface* hci_layer, os::Ha
           [hci_layer, handler](auto c) { cpp::register_development_event(hci_layer, handler, c); });
 
   // The vendor Bluetooth HAL takes the vendor events itself when it owns the vendor commands
-  if (!osi_property_get_bool("persist.vendor.qcom.bluetooth.vsc_enabled", false)) {
+  if (!bluetooth::os::GetSystemPropertyBool("persist.vendor.qcom.bluetooth.vsc_enabled", false)) {
     cpp::register_vs_event();
   }
   cpp::register_for_iso(hci_layer, handler);

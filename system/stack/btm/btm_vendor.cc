@@ -18,6 +18,7 @@
 
 #include "stack/include/btm_vendor_api.h"
 
+#include <bluetooth/sysprop_utils.h>
 #include <bluetooth/log.h>
 #include <strings.h>
 
@@ -29,7 +30,6 @@
 #include <mutex>
 #include <string>
 
-#include "osi/include/properties.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_api_types.h"
@@ -84,14 +84,14 @@ std::map<RawAddress, uint8_t> g_qcm_phy_state;
 // Whether the SoC named in persist.vendor.qcom.bluetooth.soc has the add on features: an SoC the
 // table does not know is a newer one, and counts as having them
 bool soc_has_addon_features() {
-  char soc_name[PROPERTY_VALUE_MAX] = {'\0'};
-  osi_property_get("persist.vendor.qcom.bluetooth.soc", soc_name, "");
-  if (soc_name[0] == '\0') {
+  const std::string soc_name =
+          bluetooth::os::GetSystemProperty("persist.vendor.qcom.bluetooth.soc").value_or("");
+  if (soc_name.empty()) {
     log::info("no persist.vendor.qcom.bluetooth.soc, no vendor add on features");
     return false;
   }
   for (int i = 0; i < static_cast<int>(sizeof(kSocNames) / sizeof(kSocNames[0])); i++) {
-    if (strcasecmp(soc_name, kSocNames[i]) == 0) {
+    if (strcasecmp(soc_name.c_str(), kSocNames[i]) == 0) {
       log::info("Bluetooth soc {}", soc_name);
       return i >= kSocCherokee;
     }
@@ -101,7 +101,7 @@ bool soc_has_addon_features() {
 }
 
 bool vendor_layer_in_the_hal() {
-  return osi_property_get_bool("persist.vendor.qcom.bluetooth.vsc_enabled", false);
+  return bluetooth::os::GetSystemPropertyBool("persist.vendor.qcom.bluetooth.vsc_enabled", false);
 }
 
 void qbce_command_complete(tBTM_VSC_CMPL* p_data) {
@@ -141,18 +141,18 @@ void configure_qhs() {
 
   if (qle_supported) {
     // QHS for LE ISO is on unless persist.vendor.qcom.bluetooth.qhs_enable says otherwise
-    char qhs_iso[PROPERTY_VALUE_MAX] = "true";
-    osi_property_get("persist.vendor.qcom.bluetooth.qhs_enable", qhs_iso, "true");
+    const std::string qhs_iso =
+            bluetooth::os::GetSystemProperty("persist.vendor.qcom.bluetooth.qhs_enable").value_or("true");
     const uint8_t iso_mode[] = {kQbceSetQhsHostMode, kQhsTransportLeIso,
-                                static_cast<uint8_t>(strncmp("true", qhs_iso, 4) == 0
+                                static_cast<uint8_t>(strncmp("true", qhs_iso.c_str(), 4) == 0
                                                              ? kQhsHostAware
                                                              : kQhsHostDisableAll)};
     send_qbce(iso_mode, sizeof(iso_mode));
 
     // A test and debug property of the vendor: 0xFF leaves the controller's own default
-    char qhs_value[PROPERTY_VALUE_MAX] = "255";
-    osi_property_get("persist.vendor.qcom.bluetooth.qhs_support", qhs_value, "255");
-    uint8_t qhs_support_mask = static_cast<uint8_t>(atoi(qhs_value));
+    const std::string qhs_value =
+            bluetooth::os::GetSystemProperty("persist.vendor.qcom.bluetooth.qhs_support").value_or("255");
+    uint8_t qhs_support_mask = static_cast<uint8_t>(atoi(qhs_value.c_str()));
     log::info("qhs support mask={}", qhs_support_mask);
     if (qhs_support_mask != 0xFF) {
       const uint8_t br_edr[] = {kQbceSetQhsHostMode, kQhsTransportBrEdr,

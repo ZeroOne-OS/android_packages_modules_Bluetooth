@@ -20,6 +20,7 @@
 
 #include "btif/include/btif_av.h"
 
+#include <bluetooth/sysprop_utils.h>
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
@@ -4425,7 +4426,7 @@ void btif_av_source_metadata_changed(btav_a2dp_codec_audio_context_t audio_conte
   // another stream keeps the A2DP path open (the session ends, the HAL reports -19 and audio
   // stops). Those devices set this to keep the codec and only change the latency mode.
   static const bool keep_codec_on_context_switch =
-          osi_property_get_bool("bluetooth.a2dp.source.keep_codec_on_context_switch", false);
+          bluetooth::os::GetSystemPropertyBool("bluetooth.a2dp.source.keep_codec_on_context_switch", false);
 
   btif_av_set_latency_req_t set_latency_req = {
           .is_low_latency = audio_context == BTAV_A2DP_CODEC_AUDIO_CONTEXT_GAME,

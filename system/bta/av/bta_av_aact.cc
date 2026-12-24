@@ -3288,14 +3288,14 @@ static void bta_av_qti_offload_req(tBTA_AV_SCB* p_scb) {
     log::error("aptX Adaptive offload without its codec type, not starting it");
     tBTA_AV bta_av_data = {};
     bta_av_data.status = BTA_AV_FAIL;
-    (*bta_av_cb.p_cback)(BTA_AV_OFFLOAD_START_RSP_EVT, &bta_av_data);
+    (*bta_av_cb.p_cback)(tBTA_AV_EVT::OFFLOAD_START_RSP, &bta_av_data);
     return;
   }
   if (offload_start.l2c_rcid == 0 || offload_start.acl_hdl == 0) {
     log::error("aptX Adaptive offload: no ACL handle or L2CAP channel, not starting it");
     tBTA_AV bta_av_data = {};
     bta_av_data.status = BTA_AV_FAIL;
-    (*bta_av_cb.p_cback)(BTA_AV_OFFLOAD_START_RSP_EVT, &bta_av_data);
+    (*bta_av_cb.p_cback)(tBTA_AV_EVT::OFFLOAD_START_RSP, &bta_av_data);
     return;
   }
 

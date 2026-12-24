@@ -621,7 +621,7 @@ constructor(
 
     /** Returns CODEC_ID_PREFERENCE_NONE when the user has never chosen a codec for [device]. */
     fun getA2dpCodecIdPreference(device: BluetoothDevice): Long {
-        val a2dpSettings = currentStorage.devicesMap[device.address]?.a2DpSettings
+        val a2dpSettings = getDeviceProto(device)?.a2DpSettings
         return if (a2dpSettings?.hasCodecIdPreference() == true) {
             a2dpSettings.codecIdPreference
         } else {
@@ -629,22 +629,23 @@ constructor(
         }
     }
 
-    fun setA2dpCodecIdPreference(device: BluetoothDevice, value: Long) =
-        dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
-
-            val settingsBuilder = deviceBuilder.a2DpSettings.toBuilder()
-            if (value == CODEC_ID_PREFERENCE_NONE) {
-                settingsBuilder.clearCodecIdPreference()
-            } else {
-                settingsBuilder.codecIdPreference = value
+    fun setA2dpCodecIdPreference(device: BluetoothDevice, value: Long) {
+        val changed =
+            updateDevice(device) { existingDevice ->
+                existingDevice.copy {
+                    a2DpSettings = a2DpSettings.copy {
+                        if (value == CODEC_ID_PREFERENCE_NONE) {
+                            clearCodecIdPreference()
+                        } else {
+                            codecIdPreference = value
+                        }
+                    }
+                }
             }
+        if (changed) {
             logEvent(device, "a2dp codec id preference is $value")
-
-            deviceBuilder.setA2DpSettings(settingsBuilder.build())
-            builder.putDevices(device.address, deviceBuilder.build()).build()
         }
+    }
 
     fun getPhonebookAccessPermission(device: BluetoothDevice): Int {
         val permissions = getDeviceProto(device)?.permissions
