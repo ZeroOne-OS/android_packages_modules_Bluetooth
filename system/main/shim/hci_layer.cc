@@ -300,10 +300,10 @@ static void qbce_vse_cb(const bluetooth::hci::VendorSpecificEventView& vendor_sp
                                    std::move(bytes)));
 }
 
-static void register_vs_event() {
-  auto handler = bluetooth::shim::GetGdShimHandler();
-  bluetooth::shim::GetHciLayer()->RegisterVendorSpecificEventHandler(
-          bluetooth::hci::VseSubeventCode::QBCE_VS_EVENT, handler->Bind(qbce_vse_cb));
+static void register_vs_event(hci::HciInterface* hci_layer, os::Handler* handler) {
+  // This runs while the stack is still being constructed, so the global getters can not be used yet
+  hci_layer->RegisterVendorSpecificEventHandler(bluetooth::hci::VseSubeventCode::QBCE_VS_EVENT,
+                                                handler->Bind(qbce_vse_cb));
 }
 
 static void register_development_event(hci::HciInterface* hci_layer, os::Handler* handler,
@@ -444,7 +444,7 @@ void bluetooth::shim::hci_on_reset_complete(hci::HciInterface* hci_layer, os::Ha
 
   // The vendor Bluetooth HAL takes the vendor events itself when it owns the vendor commands
   if (!bluetooth::os::GetSystemPropertyBool("persist.vendor.qcom.bluetooth.vsc_enabled", false)) {
-    cpp::register_vs_event();
+    cpp::register_vs_event(hci_layer, handler);
   }
   cpp::register_for_iso(hci_layer, handler);
 }
