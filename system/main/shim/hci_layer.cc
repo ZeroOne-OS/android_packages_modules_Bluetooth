@@ -291,7 +291,7 @@ static void register_le_event(hci::HciInterface* hci_layer, os::Handler* handler
                                     handler->Bind(subevent_callback_with_hop, handler));
 }
 
-static void qbce_vse_cb(bluetooth::hci::VendorSpecificEventView vendor_specific_event_view) {
+static void qbce_vse_cb(const bluetooth::hci::VendorSpecificEventView& vendor_specific_event_view) {
   auto payload = vendor_specific_event_view.GetPayload();
   std::vector<uint8_t> bytes{payload.begin(), payload.end()};
   // The vendor layer works on the main thread, with the ACL links
