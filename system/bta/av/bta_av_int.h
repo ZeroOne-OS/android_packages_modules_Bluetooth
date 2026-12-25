@@ -668,6 +668,10 @@ constexpr uint8_t kEnablingAttemptsCountMaximum = 5;
 #define HCI_QTI_CONTROLLER_A2DP_OPCODE (0x000A | HCI_GRP_VENDOR_SPECIFIC)
 /* HCI_VSQC_CONTROLLER_A2DP_OPCODE, 0x0A, is the start sub command and is defined above */
 #define HCI_VSQC_CONTROLLER_A2DP_STOP_OPCODE 0x05
+/* The sub command that tells the controller about the running encoder, and its parameter for the
+ * mode of aptX Adaptive */
+#define HCI_VSQC_CONTROLLER_A2DP_ENCODER_OPCODE 0x13
+#define HCI_VSQC_ENCODER_MODE_ID 0x05
 
 #define VS_HCI_A2DP_OFFLOAD_START 0x01
 #define VS_HCI_A2DP_OFFLOAD_STOP 0x02

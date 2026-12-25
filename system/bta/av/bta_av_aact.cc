@@ -3067,6 +3067,39 @@ void bta_av_open_at_inc(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   }
 }
 
+static void offload_qti_mode_callback(tBTM_VSC_CMPL* param) {
+  if (param != nullptr && param->param_len > 0 && param->p_param_buf != nullptr) {
+    log::info("aptX Adaptive mode, status {}", param->p_param_buf[0]);
+  }
+}
+
+/*******************************************************************************
+ *
+ * Function         bta_av_qti_set_high_quality_mode
+ *
+ * Description      Tells the controller that aptX Adaptive runs in the high quality mode. The CLO
+ *                  stack sends this after every offload start: the start command itself does not
+ *                  carry the mode, only the time to play of both modes.
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+static void bta_av_qti_set_high_quality_mode() {
+  // The high quality mode of the CLO stack; its low latency mode is 0x2000
+  constexpr uint16_t kAptxAdaptiveHighQuality = 0x1000;
+
+  uint8_t param[6];
+  uint8_t* p_param = param;
+  UINT8_TO_STREAM(p_param, HCI_VSQC_CONTROLLER_A2DP_ENCODER_OPCODE);
+  UINT8_TO_STREAM(p_param, 1);  // number of parameters
+  UINT8_TO_STREAM(p_param, HCI_VSQC_ENCODER_MODE_ID);
+  UINT8_TO_STREAM(p_param, sizeof(kAptxAdaptiveHighQuality));
+  UINT16_TO_STREAM(p_param, kAptxAdaptiveHighQuality);
+
+  get_btm_client_interface().vendor.BTM_VendorSpecificCommand(
+          HCI_QTI_CONTROLLER_A2DP_OPCODE, sizeof(param), param, offload_qti_mode_callback);
+}
+
 static void offload_vendor_callback(tBTM_VSC_CMPL* param) {
   tBTA_AV value{0};
   uint8_t sub_opcode = 0;
@@ -3093,6 +3126,9 @@ static void offload_vendor_callback(tBTM_VSC_CMPL* param) {
           log::debug("VS_HCI_START_A2DP_MEDIA successful");
           bta_av_cb.offload_started_hndl = bta_av_cb.offload_start_pending_hndl;
           bta_av_cb.offload_start_pending_hndl = BTA_AV_INVALID_HANDLE;
+          if (sub_opcode == HCI_VSQC_CONTROLLER_A2DP_OPCODE) {
+            bta_av_qti_set_high_quality_mode();
+          }
         } else {
           log::info("No pending start command due to AVDTP suspend immediately");
         }
