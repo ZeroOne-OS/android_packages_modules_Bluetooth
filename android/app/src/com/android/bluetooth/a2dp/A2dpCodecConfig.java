@@ -65,6 +65,9 @@ class A2dpCodecConfig {
     private @CodecPriority int mA2dpSourceCodecPriorityAptxAdaptive =
             BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT;
 
+    private @CodecPriority int mA2dpSourceCodecPriorityLhdcv3 =
+            BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT;
+
     private BluetoothCodecConfig[] mCodecConfigOffloading = new BluetoothCodecConfig[0];
 
     A2dpCodecConfig(
@@ -345,8 +348,22 @@ class A2dpCodecConfig {
             mA2dpSourceCodecPriorityAptxAdaptive = value;
         }
 
+        // LHDC V3 sinks advertise a different codec id from V5 and will not
+        // accept a V5 configuration, so they are offered their own endpoint. It
+        // sits below V5 and LDAC, so a sink that speaks one of those is given that.
+        value =
+                SystemProperties.getInt(
+                        "bluetooth.a2dp.source.lhdcv3_priority.config",
+                        SdkLevel.isAtLeastC()
+                                ? 4501
+                                : BluetoothCodecConfig.CODEC_PRIORITY_DISABLED);
+        if ((value >= BluetoothCodecConfig.CODEC_PRIORITY_DISABLED)
+                && (value < BluetoothCodecConfig.CODEC_PRIORITY_HIGHEST)) {
+            mA2dpSourceCodecPriorityLhdcv3 = value;
+        }
+
         BluetoothCodecConfig codecConfig;
-        BluetoothCodecConfig[] codecConfigArray = new BluetoothCodecConfig[8];
+        BluetoothCodecConfig[] codecConfigArray = new BluetoothCodecConfig[9];
         codecConfig =
                 new BluetoothCodecConfig.Builder()
                         .setCodecType(BluetoothCodecConfig.SOURCE_CODEC_TYPE_SBC)
@@ -399,6 +416,15 @@ class A2dpCodecConfig {
                         .setCodecPriority(mA2dpSourceCodecPriorityAptxAdaptive)
                         .build();
         codecConfigArray[7] = codecConfig;
+
+        codecConfig =
+                new BluetoothCodecConfig.Builder()
+                        .setExtendedCodecType(
+                                new BluetoothCodecType(
+                                        8, BluetoothCodecType.CODEC_ID_LHDCV3, "LHDCV3"))
+                        .setCodecPriority(mA2dpSourceCodecPriorityLhdcv3)
+                        .build();
+        codecConfigArray[8] = codecConfig;
 
         return codecConfigArray;
     }
